@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0d16">
+<title>MOONKEYS — Virtual Piano</title>
+<style>
+:root{--bg:#0b0d16;--panel:#151827;--muted:#9ba3bb;--accent:#a78bfa;--white:#f6f3ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#30234d 0,#121426 42%,var(--bg) 78%);color:var(--white);font-family:system-ui,-apple-system,Segoe UI,sans-serif;display:flex;justify-content:center}
+.app{width:min(100%,900px);padding:22px 16px 30px;display:flex;flex-direction:column;gap:18px}
+header{text-align:center;padding:12px 0 2px}h1{font-size:clamp(30px,7vw,48px);letter-spacing:5px;margin:0;font-weight:900;background:linear-gradient(90deg,#fff,#c4b5fd,#67e8f9);-webkit-background-clip:text;color:transparent}.tag{color:var(--muted);font-size:13px;margin-top:5px;letter-spacing:1px}
+.panel{background:#171a2bd9;border:1px solid #34324f;border-radius:22px;padding:16px;box-shadow:0 18px 50px #0005}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.now{font-size:13px;color:var(--muted)}.note{font-size:25px;font-weight:800;color:#ddd6fe;margin-top:2px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button,select{font:inherit;border:1px solid #494364;background:#24263b;color:#fff;border-radius:12px;padding:10px 13px;font-weight:650}button:active{transform:scale(.97)}button.active{background:#6d4bc0;border-color:#b9a1ff}.control-label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+.piano-wrap{padding:14px 10px 18px;overflow:hidden}.keyboard{height:clamp(190px,42vw,290px);display:flex;position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+.white{flex:1;min-width:0;background:linear-gradient(180deg,#fff,#e5e3ed);border:1px solid #aaa6b8;border-radius:0 0 9px 9px;position:relative;z-index:1;box-shadow:inset 0 -8px 0 #d2cfdb,0 4px 5px #0005;color:#57556a;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;font-size:11px;font-weight:700}
+.white.down{background:linear-gradient(#d9d1f4,#b9a8e8);box-shadow:inset 0 -3px 0 #9c88d1}
+.black{position:absolute;z-index:3;top:0;height:61%;width:6.2%;background:linear-gradient(100deg,#333344,#090a12 70%);border:1px solid #05050a;border-radius:0 0 7px 7px;box-shadow:0 7px 8px #0009;transform:translateX(-50%);color:#c9c4dc;display:flex;align-items:flex-end;justify-content:center;padding-bottom:9px;font-size:9px}
+.black.down{background:linear-gradient(100deg,#8268bb,#302447)}
+.hint{text-align:center;color:#969bb2;font-size:12px;line-height:1.6}.bottom{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:11px;color:#c9c4dc;background:#24243a;border:1px solid #393650;border-radius:99px;padding:6px 10px}
+@media(max-width:480px){.app{padding:15px 9px 22px;gap:13px}.panel{padding:12px}.white{font-size:9px;padding-bottom:8px}.black{font-size:8px;padding-bottom:6px}.controls button{padding:9px 10px;font-size:13px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><h1>MOONKEYS</h1><div class="tag">A little piano in your pocket ✦</div></header>
+<section class="panel top">
+ <div><div class="now">NOW PLAYING</div><div class="note" id="noteName">Ready to play</div></div>
+ <div class="controls">
+  <div><span class="control-label">SOUND</span><select id="voice"><option value="piano">Soft Piano</option><option value="bell">Dream Bell</option><option value="organ">Warm Organ</option></select></div>
+  <div><span class="control-label">OCTAVE</span><button id="octave">C4 – C5</button></div>
+ </div>
+</section>
+<section class="panel piano-wrap"><div class="keyboard" id="keyboard" aria-label="Playable piano keyboard"></div></section>
+<div class="hint">Tap the keys or use your keyboard · Keys: A W S E D F T G Y H U J K<br>Best experienced with your phone volume turned up 🎧</div>
+<div class="bottom"><span class="pill">12 notes</span><span class="pill">Touch friendly</span><span class="pill">No install needed</span></div>
+</main>
+<script>
+const keyMap={a:0,w:1,s:2,e:3,d:4,f:5,t:6,g:7,y:8,h:9,u:10,j:11,k:12};
+const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B','C'];
+let octave=4,ctx,active=new Map();
+const keyboard=document.getElementById('keyboard'),noteName=document.getElementById('noteName'),octBtn=document.getElementById('octave'),voice=document.getElementById('voice');
+function build(){
+ keyboard.innerHTML='';
+ for(let i=0;i<13;i++){
+  const w=document.createElement('button');w.className='white';w.type='button';w.dataset.n=i;w.innerHTML=(i===0||i===4||i===7||i===12)?names[i]:'';
+  bind(w,i);keyboard.appendChild(w);
+ }
+ const positions=[1,2,4,5,6,8,9,11];
+ positions.forEach(i=>{if(i===12)return;const b=document.createElement('button');b.className='black';b.type='button';b.dataset.n=i;b.textContent='';b.style.left=`${(i/13)*100}%`;bind(b,i);keyboard.appendChild(b)});
+}
+function bind(el,n){
+ const start=e=>{e.preventDefault();play(n,el)};
+ const end=e=>{e.preventDefault();stop(n,el)};
+ el.addEventListener('pointerdown',start);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('pointerleave',e=>{if(e.buttons)end(e)});
+}
+function play(n,el){
+ if(active.has(n))return;
+ ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();
+ const midi=12*(octave+1)+n,freq=440*Math.pow(2,(midi-69)/12),o=ctx.createOscillator(),g=ctx.createGain(),filter=ctx.createBiquadFilter();
+ const mode=voice.value;o.type=mode==='bell'?'sine':mode==='organ'?'square':'triangle';filter.type='lowpass';filter.frequency.value=mode==='piano'?1800:5000;
+ o.frequency.value=freq;g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(mode==='bell'?.18:.12,ctx.currentTime+.012);
+ if(mode==='bell')g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+1.5);
+ o.connect(filter);filter.connect(g);g.connect(ctx.destination);o.start();
+ active.set(n,{o,g,el});el.classList.add('down');noteName.textContent=names[n]+' · C'+octave;
+}
+function stop(n,el){const v=active.get(n);if(!v)return;if(voice.value!=='bell'){v.g.gain.cancelScheduledValues(ctx.currentTime);v.g.gain.setTargetAtTime(.0001,ctx.currentTime,.09)}setTimeout(()=>{try{v.o.stop()}catch(e){}},voice.value==='bell'?1600:450);v.el.classList.remove('down');active.delete(n)}
+document.addEventListener('keydown',e=>{if(e.repeat)return;const n=keyMap[e.key.toLowerCase()];if(n!==undefined){const el=keyboard.querySelector(`[data-n="${n}"]`);if(el)play(n,el)}});
+document.addEventListener('keyup',e=>{const n=keyMap[e.key.toLowerCase()];if(n!==undefined){const el=keyboard.querySelector(`[data-n="${n}"]`);if(el)stop(n,el)}});
+octBtn.addEventListener('click',()=>{octave=octave===4?5:4;octBtn.textContent=`C${octave} – C${octave+1}`;noteName.textContent='Ready to play'});
+build();
+</script>
+</body></html>
